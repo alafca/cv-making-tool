@@ -312,6 +312,8 @@ def render_markdown(data: dict) -> str:
             )
             if line:
                 out += ["", line]
+            if edu.get("thesis"):
+                out += ["", str(edu["thesis"])]
 
     if data.get("publications"):
         out += ["", f"## {h['publications']}", ""]

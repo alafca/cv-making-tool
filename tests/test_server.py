@@ -831,3 +831,31 @@ def test_editor_assets_are_served_and_never_cached(client, asset, needle):
     assert r.status_code == 200
     assert needle in r.text
     assert "no-store" in r.headers["cache-control"]
+
+
+# --- Education thesis ------------------------------------------------------------
+
+THESIS_YAML = SAMPLE_YAML.replace(
+    "    degree: BSc Testing\n",
+    "    degree: BSc Testing\n"
+    '    thesis: "Thesis: [A Test Theorem](https://example.com/t). Proved **it**."\n',
+)
+
+
+def test_thesis_renders_under_the_degree_with_its_link(client):
+    html = client.post("/api/preview", json={"yaml": THESIS_YAML}).text
+    degree = html.index('data-edit="education.0.degree"')
+    thesis = html.index('data-edit="education.0.thesis"')
+    assert degree < thesis
+    assert '<a href="https://example.com/t">A Test Theorem</a>' in html
+    assert "<strong>it</strong>" in html
+
+
+def test_no_thesis_line_without_a_thesis(client):
+    html = client.post("/api/preview", json={"yaml": SAMPLE_YAML}).text
+    assert "entry-thesis" not in html
+
+
+def test_markdown_carries_the_thesis(client):
+    md = client.post("/api/markdown", json={"yaml": THESIS_YAML}).text
+    assert "Thesis: [A Test Theorem](https://example.com/t). Proved **it**." in md
