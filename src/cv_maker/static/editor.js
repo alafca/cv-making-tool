@@ -206,6 +206,7 @@ function fieldsToYaml() {
             institution: el.querySelector('.edu-inst').value,
             degree: el.querySelector('.edu-degree').value,
             dates: el.querySelector('.edu-dates').value,
+            thesis: el.querySelector('.edu-thesis').value,
         });
     });
 
@@ -431,6 +432,7 @@ function eduCard(e) {
         ${field('Institution', 'text', '', e.institution || '', 'edu-inst')}
         ${field('Degree', 'text', '', e.degree || '', 'edu-degree')}
         ${field('Dates', 'text', '', e.dates || '', 'edu-dates')}
+        ${area('Thesis (optional; [title](url) for a link)', 'edu-thesis', e.thesis || '', 2)}
     </div>`;
 }
 
@@ -1011,7 +1013,7 @@ window.addEventListener('resize', fitPreview);
 // --- Click-to-edit: clicking preview elements jumps to editor field ---
 const REPEATABLE_MAP = {
     experience: { selector: '.exp-item', fields: { title: '.exp-title', company: '.exp-company', location: '.exp-location', dates: '.exp-dates', description: '.exp-desc', bullets: '.exp-bullets' } },
-    education: { selector: '.edu-item', fields: { institution: '.edu-inst', degree: '.edu-degree', dates: '.edu-dates' } },
+    education: { selector: '.edu-item', fields: { institution: '.edu-inst', degree: '.edu-degree', dates: '.edu-dates', thesis: '.edu-thesis' } },
     publications: { selector: '.pub-item', fields: { title: '.pub-title', venue: '.pub-venue', year: '.pub-year', url: '.pub-url', note: '.pub-note' } },
     skills: { selector: '.skill-item', fields: { category: '.skill-cat', entries: '.skill-entries' } },
     languages: { selector: '.lang-item', fields: { name: '.lang-name', level: '.lang-level' } },

@@ -77,6 +77,9 @@
                 <span class="entry-dates" data-edit="education.{{ loop.index0 }}.dates">{{ edu.dates }}</span>
             </div>
             <div class="entry-subtitle" data-edit="education.{{ loop.index0 }}.degree">{{ edu.degree }}</div>
+            {% if edu.thesis %}
+            <div class="entry-description entry-thesis" data-edit="education.{{ loop.index0 }}.thesis">{{ edu.thesis | linkify }}</div>
+            {% endif %}
         </div>
         {% endfor %}
     </section>

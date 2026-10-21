@@ -703,3 +703,39 @@ def test_layout_switch_does_not_move_the_toolbar(page):
     page.click("#modePages")
     _wait_for_pdf_src(page)
     assert toolbar_geometry(page) == before
+
+# --- education thesis ------------------------------------------------------------
+
+
+def test_thesis_field_loads_edits_and_survives_a_save(page, testing_cv_dir: Path):
+    thesis = page.locator(".edu-item .edu-thesis").first
+    assert thesis.input_value().startswith("Thesis: [On Example Spaces]")
+    assert wait_for_preview(page, "On Example Spaces")
+
+    thesis.fill("Thesis: [A New Title](https://example.com/new). Proved more.")
+    assert wait_for_preview(page, "A New Title")
+    link = page.frame_locator("#preview").locator(".entry-thesis a")
+    assert link.get_attribute("href") == "https://example.com/new"
+
+    page.click("#saveBtn")
+    page.wait_for_timeout(2000)
+    saved = yaml.safe_load((testing_cv_dir / "testing_cv.yaml").read_text(encoding="utf-8"))
+    assert saved["education"][0]["thesis"] == "Thesis: [A New Title](https://example.com/new). Proved more."
+    assert saved["education"][0]["degree"] == "MSc Mathematics"
+
+
+def test_clearing_the_thesis_removes_the_line(page, testing_cv_dir: Path):
+    page.locator(".edu-item .edu-thesis").first.fill("")
+    page.wait_for_timeout(2500)
+    assert page.frame_locator("#preview").locator(".entry-thesis").count() == 0
+    page.click("#saveBtn")
+    page.wait_for_timeout(2000)
+    saved = yaml.safe_load((testing_cv_dir / "testing_cv.yaml").read_text(encoding="utf-8"))
+    assert "thesis" not in saved["education"][0]
+
+
+def test_clicking_the_thesis_in_the_preview_focuses_its_field(page):
+    assert wait_for_preview(page, "On Example Spaces")
+    page.frame_locator("#preview").locator('[data-edit="education.0.thesis"]').click()
+    page.wait_for_timeout(800)
+    assert "edu-thesis" in page.evaluate("document.activeElement.className")

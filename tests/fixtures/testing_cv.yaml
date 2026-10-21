@@ -56,6 +56,7 @@ experience:
 education:
   - institution: Example University
     degree: MSc Mathematics
+    thesis: "Thesis: [On Example Spaces](https://example.com/thesis). Proved a test theorem."
     dates: 2016 - 2018
 publications:
   - title: A Reproducible Benchmark for Document Retrieval
