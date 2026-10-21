@@ -58,7 +58,18 @@
     <div class="splitter" id="splitter" role="separator" aria-orientation="vertical"
          aria-label="Resize the editor and preview panes" tabindex="0"></div>
     <div class="preview-pane" id="previewPane">
-        <iframe id="preview" title="CV preview"></iframe>
+        <div class="preview-bar">
+            <div class="preview-mode" role="group" aria-label="Preview layout">
+                <button type="button" id="modeContinuous" aria-pressed="true"
+                        title="One continuous page; click any text to jump to its field">Continuous</button>
+                <button type="button" id="modePages" aria-pressed="false"
+                        title="The real PDF, page by page, exactly as it will print">Pages</button>
+            </div>
+        </div>
+        <div class="preview-scroll" id="previewScroll">
+            <iframe id="preview" title="CV preview"></iframe>
+            <iframe id="pdfPreview" title="CV preview, page by page" hidden></iframe>
+        </div>
     </div>
 </main>
 <script src="/static/editor.js"></script>

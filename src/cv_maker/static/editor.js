@@ -109,6 +109,7 @@ async function refreshPreview() {
         if (seq !== previewSeq) return; // a newer request is in flight
         previewEl.srcdoc = html;
         updatePageCount(res.headers.get('X-Page-Count'));
+        if (previewMode === 'pages') refreshPages();
     } catch (e) {
         flash('Unable to render the preview: ' + e.message, true);
     }
@@ -933,8 +934,58 @@ document.getElementById('atsJd').addEventListener('change', () => {
 })();
 
 // --- Scale-to-fit A4 preview ---
+// --- Preview layout: one continuous page, or the real PDF page by page ---
+// Pages mode shows the actual PDF in the browser's viewer, so the page breaks
+// are the real ones rather than an estimate. The choice is remembered per
+// browser.
+const PREVIEW_MODE_KEY = 'cvmaker.previewMode';
+const pdfPreviewEl = document.getElementById('pdfPreview');
+let previewMode = 'continuous';
+try { if (localStorage.getItem(PREVIEW_MODE_KEY) === 'pages') previewMode = 'pages'; } catch (e) {}
+let pagesSeq = 0;
+
+async function refreshPages() {
+    const seq = ++pagesSeq;
+    try {
+        const res = await fetch('/api/pdf', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(getPayload()),
+        });
+        if (!res.ok) throw new Error(await errorDetail(res));
+        const blob = new Blob([await res.arrayBuffer()], { type: 'application/pdf' });
+        if (seq !== pagesSeq) return; // a newer render is on its way
+        const previous = pdfPreviewEl.dataset.url;
+        const url = URL.createObjectURL(blob);
+        pdfPreviewEl.dataset.url = url;
+        pdfPreviewEl.src = url + '#view=FitH';
+        if (previous) setTimeout(() => URL.revokeObjectURL(previous), 5000);
+    } catch (e) {
+        flash('Unable to render the pages: ' + e.message, true);
+    }
+}
+
+function setPreviewMode(mode, refresh = true) {
+    previewMode = mode === 'pages' ? 'pages' : 'continuous';
+    try { localStorage.setItem(PREVIEW_MODE_KEY, previewMode); } catch (e) {}
+    const pages = previewMode === 'pages';
+    document.getElementById('previewPane').classList.toggle('pages-mode', pages);
+    previewEl.hidden = pages;
+    pdfPreviewEl.hidden = !pages;
+    document.getElementById('modeContinuous').setAttribute('aria-pressed', String(!pages));
+    document.getElementById('modePages').setAttribute('aria-pressed', String(pages));
+    if (!refresh) return;
+    if (pages) refreshPages(); else fitPreview();
+}
+// Show the remembered layout from the first paint; the first preview render
+// fills it once the CV has loaded.
+setPreviewMode(previewMode, false);
+
+document.getElementById('modeContinuous').addEventListener('click', () => setPreviewMode('continuous'));
+document.getElementById('modePages').addEventListener('click', () => setPreviewMode('pages'));
+
 function fitPreview() {
-    const pane = document.getElementById('previewPane');
+    const pane = document.getElementById('previewScroll');
     const iframe = document.getElementById('preview');
     const pad = 40; // 20px padding each side
     const availW = pane.clientWidth - pad;

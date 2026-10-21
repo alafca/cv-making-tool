@@ -202,7 +202,10 @@ def page(live_server: str):
         page.on(
             "console",
             lambda m: errors.append(f"{m.text} @ {m.location}")
+            # The favicon 404 is expected, and chrome-extension:// requests come
+            # from the browser's own PDF viewer in the Pages preview, not the editor.
             if m.type == "error" and "favicon" not in str(m.location)
+            and "chrome-extension://" not in str(m.location)
             else None,
         )
         page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))

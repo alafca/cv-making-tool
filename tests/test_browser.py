@@ -623,3 +623,83 @@ def test_two_saves_in_a_row_do_not_trip_the_guard(page, testing_cv_dir: Path):
     assert dialogs == []
     saved = yaml.safe_load((testing_cv_dir / "testing_cv.yaml").read_text(encoding="utf-8"))
     assert saved["headline"] == "Second Save"
+
+
+# --- preview layout: continuous or pages -----------------------------------------
+
+
+def _pdf_src(page) -> str:
+    return page.get_attribute("#pdfPreview", "src") or ""
+
+
+def _wait_for_pdf_src(page, previous: str = "", timeout: float = 30.0) -> str:
+    import time
+
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        src = _pdf_src(page)
+        if src.startswith("blob:") and src != previous:
+            return src
+        page.wait_for_timeout(250)
+    raise AssertionError(f"pages view never loaded a new PDF (last src: {_pdf_src(page)!r})")
+
+
+def test_preview_starts_continuous(page):
+    assert page.get_attribute("#modeContinuous", "aria-pressed") == "true"
+    assert page.get_attribute("#modePages", "aria-pressed") == "false"
+    assert page.locator("#preview").is_visible()
+    assert not page.locator("#pdfPreview").is_visible()
+
+
+def test_pages_view_shows_the_real_pdf(page):
+    page.click("#modePages")
+    src = _wait_for_pdf_src(page)
+    assert page.locator("#pdfPreview").is_visible()
+    assert not page.locator("#preview").is_visible()
+    assert page.get_attribute("#modePages", "aria-pressed") == "true"
+    # The iframe holds the actual PDF the Download button would produce.
+    head = page.evaluate("""async (src) => {
+        const buf = await (await fetch(src.split('#')[0])).arrayBuffer();
+        return String.fromCharCode(...new Uint8Array(buf).slice(0, 4));
+    }""", src)
+    assert head == "%PDF"
+    assert not page.console_errors
+
+
+def test_pages_view_follows_edits(page):
+    page.click("#modePages")
+    first = _wait_for_pdf_src(page)
+    page.fill("#f-headline", "Edited In Pages View")
+    second = _wait_for_pdf_src(page, previous=first)
+    text = page.evaluate("""async (src) => {
+        const buf = await (await fetch(src.split('#')[0])).arrayBuffer();
+        return new TextDecoder('latin1').decode(buf).length;
+    }""", second)
+    assert text > 1000
+
+
+def test_back_to_continuous_restores_the_clickable_preview(page):
+    page.click("#modePages")
+    _wait_for_pdf_src(page)
+    page.click("#modeContinuous")
+    page.wait_for_timeout(500)
+    assert page.locator("#preview").is_visible()
+    assert not page.locator("#pdfPreview").is_visible()
+    assert wait_for_preview(page, "Robin Testerson")
+
+
+def test_layout_choice_is_remembered(page):
+    page.click("#modePages")
+    _wait_for_pdf_src(page)
+    page.reload(wait_until="networkidle")
+    page.wait_for_selector("#fieldsView .section", timeout=30_000)
+    assert page.get_attribute("#modePages", "aria-pressed") == "true"
+    _wait_for_pdf_src(page)
+    assert page.locator("#pdfPreview").is_visible()
+
+
+def test_layout_switch_does_not_move_the_toolbar(page):
+    before = toolbar_geometry(page)
+    page.click("#modePages")
+    _wait_for_pdf_src(page)
+    assert toolbar_geometry(page) == before

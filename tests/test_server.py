@@ -831,3 +831,25 @@ def test_editor_assets_are_served_and_never_cached(client, asset, needle):
     assert r.status_code == 200
     assert needle in r.text
     assert "no-store" in r.headers["cache-control"]
+
+
+# --- Preview layout switch -----------------------------------------------------
+
+
+def test_editor_has_the_preview_layout_switch(client):
+    page = client.get("/").text
+    assert 'role="group" aria-label="Preview layout"' in page
+    assert 'id="modeContinuous" aria-pressed="true"' in page
+    assert 'id="modePages" aria-pressed="false"' in page
+    assert '<iframe id="pdfPreview" title="CV preview, page by page" hidden></iframe>' in page
+
+
+def test_pages_view_is_fed_by_the_pdf_endpoint(client):
+    """The Pages view shows /api/pdf in the browser's viewer, so the breaks
+    are the real ones; the endpoint must keep returning a PDF."""
+    r = client.post("/api/pdf", json={"yaml": SAMPLE_YAML})
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "application/pdf"
+    assert r.content.startswith(b"%PDF")
+    js = client.get("/static/editor.js").text
+    assert "fetch('/api/pdf'" in js and "setPreviewMode" in js
