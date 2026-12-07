@@ -739,3 +739,31 @@ def test_clicking_the_thesis_in_the_preview_focuses_its_field(page):
     page.frame_locator("#preview").locator('[data-edit="education.0.thesis"]').click()
     page.wait_for_timeout(800)
     assert "edu-thesis" in page.evaluate("document.activeElement.className")
+
+
+def test_section_order_field_reorders_the_preview_and_is_saved(page, testing_cv_dir: Path):
+    assert wait_for_preview(page, "PUBLICATIONS")
+
+    def headings():
+        return page.frame_locator("#preview").locator("h2").all_inner_texts()
+
+    before = [h.lower() for h in headings()]
+    assert before.index("work experience") < before.index("publications")
+
+    page.fill("#f-sections", "summary, publications")
+    page.wait_for_timeout(2500)
+    after = [h.lower() for h in headings()]
+    assert after.index("publications") < after.index("work experience")
+    assert sorted(after) == sorted(before)  # nothing hidden by a short list
+
+    page.click("#saveBtn")
+    page.wait_for_timeout(2000)
+    saved = yaml.safe_load((testing_cv_dir / "testing_cv.yaml").read_text(encoding="utf-8"))
+    assert saved["meta"]["sections"] == ["summary", "publications"]
+    assert saved["meta"]["lang"] == "en"  # the rest of meta survives
+
+    # Reloading the CV shows the saved order in the field.
+    page.reload(wait_until="networkidle")
+    page.wait_for_selector("#fieldsView .section", timeout=30_000)
+    assert page.input_value("#f-sections") == "summary, publications"
+    assert not page.console_errors

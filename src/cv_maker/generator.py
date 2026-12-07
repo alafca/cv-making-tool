@@ -175,6 +175,32 @@ def cv_style(data: dict) -> str:
     return style if style in STYLES else DEFAULT_STYLE
 
 
+# The body sections, in the order a CV shows them unless meta.sections says
+# otherwise.
+SECTIONS = (
+    "summary", "experience", "education", "publications",
+    "skills", "languages", "certifications",
+)
+
+
+def section_order(data: dict) -> list[str]:
+    """The order the body sections render in.
+
+    meta.sections lists names, as a list or a comma-separated string. Unknown
+    names and repeats are skipped, and any section it leaves out follows in the
+    default order: reordering never hides a section by accident.
+    """
+    wanted = (data.get("meta") or {}).get("sections") or []
+    if isinstance(wanted, str):
+        wanted = wanted.split(",")
+    order: list[str] = []
+    for name in wanted:
+        name = str(name).strip().lower()
+        if name in SECTIONS and name not in order:
+            order.append(name)
+    return order + [s for s in SECTIONS if s not in order]
+
+
 def style_css(style: str) -> str:
     """The stylesheet a style appends to the base one; empty for classic."""
     if style == DEFAULT_STYLE:
@@ -228,7 +254,10 @@ def render_html(
     if show_photo and meta.get("photo"):
         photo_uri = _photo_data_uri(Path(meta["photo"]), yaml_dir)
 
-    return template.render(data=data, headers=headers, photo_uri=photo_uri, css=css)
+    return template.render(
+        data=data, headers=headers, photo_uri=photo_uri, css=css,
+        sections=section_order(data),
+    )
 
 
 def generate_pdf(html_string: str, output_path: Path) -> None:
@@ -286,9 +315,20 @@ def render_markdown(data: dict) -> str:
     if contact:
         out += ["", contact]
 
-    if data.get("summary"):
-        out += ["", f"## {h['summary']}", "", str(data["summary"])]
+    for name in section_order(data):
+        out += _MARKDOWN_SECTIONS[name](data, h)
 
+    return "\n".join(out).strip() + "\n"
+
+
+def _md_summary(data: dict, h: dict) -> list[str]:
+    if not data.get("summary"):
+        return []
+    return ["", f"## {h['summary']}", "", str(data["summary"])]
+
+
+def _md_experience(data: dict, h: dict) -> list[str]:
+    out: list[str] = []
     if data.get("experience"):
         out += ["", f"## {h['experience']}"]
         for job in data["experience"]:
@@ -302,7 +342,11 @@ def render_markdown(data: dict) -> str:
             if job.get("bullets"):
                 out.append("")
                 out += [f"- {b}" for b in job["bullets"]]
+    return out
 
+
+def _md_education(data: dict, h: dict) -> list[str]:
+    out: list[str] = []
     if data.get("education"):
         out += ["", f"## {h['education']}"]
         for edu in data["education"]:
@@ -314,7 +358,11 @@ def render_markdown(data: dict) -> str:
                 out += ["", line]
             if edu.get("thesis"):
                 out += ["", str(edu["thesis"])]
+    return out
 
+
+def _md_publications(data: dict, h: dict) -> list[str]:
+    out: list[str] = []
     if data.get("publications"):
         out += ["", f"## {h['publications']}", ""]
         for pub in data["publications"]:
@@ -327,23 +375,41 @@ def render_markdown(data: dict) -> str:
             if pub.get("note"):
                 line += f" *({pub['note']})*"
             out.append(line)
+    return out
 
-    if data.get("skills"):
-        out += ["", f"## {h['skills']}", ""]
-        out += [
-            f"- **{s.get('category', '')}:** {s.get('entries', '')}"
-            for s in data["skills"]
-        ]
 
-    if data.get("languages"):
-        out += ["", f"## {h['languages']}", ""]
-        out += [
-            f"- {lg.get('name', '')} — {lg.get('level', '')}"
-            for lg in data["languages"]
-        ]
+def _md_skills(data: dict, h: dict) -> list[str]:
+    if not data.get("skills"):
+        return []
+    return ["", f"## {h['skills']}", ""] + [
+        f"- **{s.get('category', '')}:** {s.get('entries', '')}"
+        for s in data["skills"]
+    ]
 
-    if data.get("certifications"):
-        out += ["", f"## {h['certifications']}", ""]
-        out += [f"- {c}" for c in data["certifications"]]
 
-    return "\n".join(out).strip() + "\n"
+def _md_languages(data: dict, h: dict) -> list[str]:
+    if not data.get("languages"):
+        return []
+    return ["", f"## {h['languages']}", ""] + [
+        f"- {lg.get('name', '')} — {lg.get('level', '')}"
+        for lg in data["languages"]
+    ]
+
+
+def _md_certifications(data: dict, h: dict) -> list[str]:
+    if not data.get("certifications"):
+        return []
+    return ["", f"## {h['certifications']}", ""] + [
+        f"- {c}" for c in data["certifications"]
+    ]
+
+
+_MARKDOWN_SECTIONS = {
+    "summary": _md_summary,
+    "experience": _md_experience,
+    "education": _md_education,
+    "publications": _md_publications,
+    "skills": _md_skills,
+    "languages": _md_languages,
+    "certifications": _md_certifications,
+}

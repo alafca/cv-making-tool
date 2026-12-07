@@ -880,3 +880,47 @@ def test_no_thesis_line_without_a_thesis(client):
 def test_markdown_carries_the_thesis(client):
     md = client.post("/api/markdown", json={"yaml": THESIS_YAML}).text
     assert "Thesis: [A Test Theorem](https://example.com/t). Proved **it**." in md
+
+
+# --- section order -------------------------------------------------------------
+
+ORDERED_YAML = SAMPLE_YAML.replace(
+    "meta:\n", "meta:\n  sections: [summary, publications, experience]\n", 1
+)
+
+
+def _heading_positions(html: str, *headings: str) -> list[int]:
+    return [html.index(f"<h2>{h}</h2>") for h in headings]
+
+
+def test_section_order_defaults_and_fills_in_what_is_left_out():
+    from cv_maker.generator import SECTIONS, section_order
+
+    assert section_order({}) == list(SECTIONS)
+    order = section_order({"meta": {"sections": ["Publications", "bogus", "publications"]}})
+    assert order[0] == "publications"
+    assert sorted(order) == sorted(SECTIONS)  # nothing hidden, nothing repeated
+    assert section_order({"meta": {"sections": "skills, summary"}})[:2] == ["skills", "summary"]
+
+
+def test_preview_follows_meta_sections(client):
+    default = client.post("/api/preview", json={"yaml": SAMPLE_YAML}).text
+    ordered = client.post("/api/preview", json={"yaml": ORDERED_YAML}).text
+    from cv_maker.i18n import get_headers
+
+    h = get_headers("es")  # the sample CV is in Spanish
+    exp, pub = h["experience"], h["publications"]
+    d_exp, d_pub = _heading_positions(default, exp, pub)
+    o_exp, o_pub = _heading_positions(ordered, exp, pub)
+    assert d_exp < d_pub
+    assert o_pub < o_exp
+
+
+def test_markdown_follows_meta_sections(client):
+    from cv_maker.i18n import get_headers
+
+    h = get_headers("es")
+    md = client.post("/api/markdown", json={"yaml": ORDERED_YAML}).text
+    assert md.index(f"## {h['publications']}") < md.index(f"## {h['experience']}")
+    # Sections the order leaves out still follow, in the default order.
+    assert md.index(f"## {h['experience']}") < md.index(f"## {h['skills']}")

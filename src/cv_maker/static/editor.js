@@ -175,12 +175,14 @@ function fieldsToYaml() {
         github: { text: gv('f-github-text'), url: gv('f-github-url') },
     };
 
-    obj.meta = {
+    // Start from the file's own meta so keys this page has no field for survive.
+    obj.meta = Object.assign({}, sourceDoc.meta, {
         photo: gv('f-photo'),
         lang: gv('f-lang'),
         // Classic is the default, so it is left out rather than written.
         style: gv('f-style') === DEFAULT_STYLE ? '' : gv('f-style'),
-    };
+        sections: gv('f-sections').split(',').map(s => s.trim().toLowerCase()).filter(Boolean),
+    });
 
     obj.summary = gv('f-summary');
 
@@ -308,6 +310,8 @@ function yamlToFields(data) {
         </select>
         <label class="field-label" for="f-style">Style</label>
         <select id="f-style" class="field-input">${styleOptions(m.style)}</select>
+        ${field('Section order (comma-separated; the rest follow in the usual order)', 'text', 'f-sections',
+            Array.isArray(m.sections) ? m.sections.join(', ') : (m.sections || ''))}
     `);
 
     // Summary
