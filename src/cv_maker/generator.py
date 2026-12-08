@@ -118,12 +118,31 @@ def contact_handle(value, base: str) -> dict:
     return {"text": label, "url": url}
 
 
+def drop_hidden(data: dict) -> dict:
+    """Leave out bullets marked hidden, and flatten the rest to plain strings.
+
+    A bullet is a string, or {text: ..., hidden: true} when it stays in the
+    file but out of the CV. Everything that renders or checks the CV reads the
+    data through here, so the PDF, preview, Markdown and ATS check agree.
+    """
+    if not isinstance(data, dict):
+        return data  # not a CV; the renderer reports it
+    for job in data.get("experience") or []:
+        if isinstance(job, dict) and job.get("bullets"):
+            job["bullets"] = [
+                b.get("text", "") if isinstance(b, dict) else b
+                for b in job["bullets"]
+                if not (isinstance(b, dict) and b.get("hidden"))
+            ]
+    return data
+
+
 def load_data(yaml_path: Path) -> dict:
     with open(yaml_path, encoding="utf-8") as f:
         data = yaml.safe_load(f)
     if not data:
         raise ValueError(f"Empty or invalid YAML: {yaml_path}")
-    return data
+    return drop_hidden(data)
 
 
 def validate_cv_name(name: str) -> str:

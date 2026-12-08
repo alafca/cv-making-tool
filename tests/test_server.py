@@ -924,3 +924,25 @@ def test_markdown_follows_meta_sections(client):
     assert md.index(f"## {h['publications']}") < md.index(f"## {h['experience']}")
     # Sections the order leaves out still follow, in the default order.
     assert md.index(f"## {h['experience']}") < md.index(f"## {h['skills']}")
+
+
+HIDDEN_YAML = """\
+name: X
+experience:
+  - title: T
+    bullets:
+      - Kept first
+      - text: Secret bullet
+        hidden: true
+      - text: Kept as a mapping
+"""
+
+
+def test_hidden_bullets_stay_out_of_preview_and_markdown(client):
+    html = client.post("/api/preview", json={"yaml": HIDDEN_YAML}).text
+    md = client.post("/api/markdown", json={"yaml": HIDDEN_YAML}).text
+    for out in (html, md):
+        assert "Secret bullet" not in out
+        assert "Kept first" in out and "Kept as a mapping" in out
+    assert "experience.0.bullets.1" in html  # indices count shown bullets only
+    assert "experience.0.bullets.2" not in html

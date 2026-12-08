@@ -189,8 +189,11 @@ function fieldsToYaml() {
     // Experience
     obj.experience = [];
     fieldsView.querySelectorAll('.exp-item').forEach(el => {
-        const bullets = el.querySelector('.exp-bullets').value
-            .split('\n').map(s => s.trim()).filter(Boolean);
+        // A hidden bullet stays in the file but out of the PDF.
+        const bullets = [...el.querySelectorAll('.bullet-row')]
+            .map(row => ({ text: row.querySelector('.exp-bullet').value.trim(), hidden: row.classList.contains('is-hidden') }))
+            .filter(b => b.text)
+            .map(b => b.hidden ? b : b.text);
         obj.experience.push({
             title: el.querySelector('.exp-title').value,
             company: el.querySelector('.exp-company').value,
@@ -406,18 +409,50 @@ function itemActions(noun) {
     </div>`;
 }
 
-function moveItem(btn, dir) {
-    const item = btn.closest('.repeatable-item');
+function moveItem(btn, dir, cls = 'repeatable-item') {
+    const item = btn.closest('.' + cls);
     const sibling = dir === -1 ? item.previousElementSibling : item.nextElementSibling;
-    if (!sibling || !sibling.classList.contains('repeatable-item')) return;
+    if (!sibling || !sibling.classList.contains(cls)) return;
     if (dir === -1) item.parentElement.insertBefore(item, sibling);
     else item.parentElement.insertBefore(sibling, item);
     onFieldInput();
 }
 
+// One textarea per bullet, each with its own move and remove buttons. They sit
+// in .bullet-actions, not .item-actions, so they never count as the card's own.
+// A bullet is a string, or {text, hidden: true} when it is kept out of the PDF.
+function bulletRow(b) {
+    const hidden = !!(b && b.hidden);
+    const text = typeof b === 'string' ? b : (b && b.text) || '';
+    return `<div class="bullet-row${hidden ? ' is-hidden' : ''}">
+        <textarea id="${fieldId()}" class="exp-bullet" rows="2" aria-label="Bullet">${esc(text)}</textarea>
+        <div class="bullet-actions">
+            <button type="button" class="hide-btn" onclick="toggleBullet(this)" aria-pressed="${hidden}" aria-label="Hide bullet from PDF" title="Hide from PDF">&#128065;</button>
+            <button type="button" class="move-btn" onclick="moveItem(this,-1,'bullet-row')" aria-label="Move bullet up">&#9650;</button>
+            <button type="button" class="move-btn" onclick="moveItem(this,1,'bullet-row')" aria-label="Move bullet down">&#9660;</button>
+            <button type="button" class="remove-btn" onclick="this.closest('.bullet-row').remove(); onFieldInput();" aria-label="Remove bullet">&times;</button>
+        </div>
+    </div>`;
+}
+
+function toggleBullet(btn) {
+    const hidden = btn.closest('.bullet-row').classList.toggle('is-hidden');
+    btn.setAttribute('aria-pressed', hidden);
+    onFieldInput();
+}
+
+function addBullet(btn) {
+    const list = btn.previousElementSibling;
+    list.insertAdjacentHTML('beforeend', bulletRow(''));
+    const ta = list.lastElementChild.querySelector('textarea');
+    ta.addEventListener('input', onFieldInput);
+    ta.focus();
+    onFieldInput();
+}
+
 function expCard(e) {
     e = e || {};
-    const bullets = (e.bullets || []).join('\n');
+    const bullets = (e.bullets || []).map(bulletRow).join('');
     return `<div class="repeatable-item exp-item">
         ${itemActions('experience entry')}
         ${field('Title', 'text', '', e.title || '', 'exp-title')}
@@ -425,7 +460,9 @@ function expCard(e) {
         ${field('Location', 'text', '', e.location || '', 'exp-location')}
         ${field('Dates', 'text', '', e.dates || '', 'exp-dates')}
         ${area('Description', 'exp-desc', e.description || '', 2)}
-        ${area('Bullets (one per line)', 'exp-bullets', bullets, 3)}
+        <span class="field-label">Bullets</span>
+        <div class="bullet-list">${bullets}</div>
+        <button type="button" class="add-btn" onclick="addBullet(this)">+ Add bullet</button>
     </div>`;
 }
 
@@ -1016,7 +1053,7 @@ window.addEventListener('resize', fitPreview);
 
 // --- Click-to-edit: clicking preview elements jumps to editor field ---
 const REPEATABLE_MAP = {
-    experience: { selector: '.exp-item', fields: { title: '.exp-title', company: '.exp-company', location: '.exp-location', dates: '.exp-dates', description: '.exp-desc', bullets: '.exp-bullets' } },
+    experience: { selector: '.exp-item', fields: { title: '.exp-title', company: '.exp-company', location: '.exp-location', dates: '.exp-dates', description: '.exp-desc', bullets: '.exp-bullet' } },
     education: { selector: '.edu-item', fields: { institution: '.edu-inst', degree: '.edu-degree', dates: '.edu-dates', thesis: '.edu-thesis' } },
     publications: { selector: '.pub-item', fields: { title: '.pub-title', venue: '.pub-venue', year: '.pub-year', url: '.pub-url', note: '.pub-note' } },
     skills: { selector: '.skill-item', fields: { category: '.skill-cat', entries: '.skill-entries' } },
@@ -1039,11 +1076,15 @@ function resolveFieldByPath(path) {
 
     const parts = path.split('.');
     if (parts.length >= 3) {
-        const [kind, idxStr, field] = parts;
+        const [kind, idxStr, field, sub] = parts;
         const cfg = REPEATABLE_MAP[kind];
         if (!cfg) return null;
         const item = fieldsView.querySelectorAll(cfg.selector)[parseInt(idxStr, 10)];
         if (!item) return null;
+        // A bullet path carries its own index: experience.0.bullets.2. It
+        // counts only the bullets the preview shows, so hidden ones are skipped.
+        const hit = sub !== undefined && item.querySelectorAll(`.bullet-row:not(.is-hidden) ${cfg.fields[field]}`)[parseInt(sub, 10)];
+        if (hit) return hit;
         return item.querySelector(cfg.fields[field]) || item.querySelector('input, textarea');
     }
     return null;

@@ -261,6 +261,19 @@ body { font-family: system-ui, -apple-system, sans-serif; height: 100vh; display
 .repeatable-item .move-btn:hover { background: #bdbdbd; }
 .repeatable-item .remove-btn { background: var(--danger); color: #fff; }
 .repeatable-item .remove-btn:hover { background: var(--danger-hover); }
+/* A bullet: its textarea with the move and remove buttons stacked beside it. */
+.bullet-row { display: flex; gap: 6px; align-items: flex-start; margin-top: 6px; }
+.bullet-row textarea { flex: 1; }
+.bullet-actions { display: grid; grid-template-columns: repeat(2, 24px); gap: 2px; }
+.bullet-row.is-hidden textarea { opacity: .5; border-style: dashed; }
+.bullet-actions .hide-btn[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.bullet-actions button {
+    background: var(--surface-preview); color: var(--text-secondary); border: none; border-radius: 50%;
+    width: 24px; height: 24px; font-size: 11px; cursor: pointer; line-height: 1; padding: 0;
+}
+.bullet-actions .move-btn:hover, .bullet-actions .hide-btn:hover { background: #bdbdbd; }
+.bullet-actions .remove-btn { background: var(--danger); color: #fff; }
+.bullet-actions .remove-btn:hover { background: var(--danger-hover); }
 .add-btn {
     margin-top: 8px; padding: 6px 14px; background: var(--accent-soft); color: var(--accent);
     border: 1px dashed var(--accent-border); border-radius: 4px; cursor: pointer;

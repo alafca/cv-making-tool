@@ -14,6 +14,7 @@ from cv_maker.generator import (
     DEFAULT_CV,
     STYLES,
     cv_file_path,
+    drop_hidden,
     list_cvs,
     render_html,
     render_markdown,
@@ -169,7 +170,7 @@ def create_app(yaml_path: Path) -> FastAPI:
             raise HTTPException(status_code=400, detail=f"Invalid YAML: {exc}") from exc
         if not data:
             raise HTTPException(status_code=400, detail="Empty YAML")
-        return data
+        return drop_hidden(data)
 
     def render_or_raise(req: PreviewRequest) -> str:
         data = parse_yaml_or_raise(req.yaml)

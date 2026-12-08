@@ -396,13 +396,71 @@ def test_style_dropdown_does_not_move_the_buttons(page):
 
 
 def test_bold_markup_in_a_bullet_renders_bold(page):
-    bullets = page.locator(".exp-item .exp-bullets").first
-    bullets.fill("Built a **document retrieval service** over 40,000 records.")
+    bullet = page.locator(".exp-item .exp-bullet").first
+    bullet.fill("Built a **document retrieval service** over 40,000 records.")
     page.wait_for_timeout(2500)
     strong = page.frame_locator("#preview").locator("li strong")
     assert strong.count() == 1
     assert strong.first.inner_text() == "document retrieval service"
     assert "**" not in preview_text(page)
+
+
+def test_bullets_can_be_added_moved_and_removed(page, testing_cv_dir: Path):
+    card = page.locator(".exp-item").first
+    rows = card.locator(".bullet-row")
+    original = card.locator(".exp-bullet").evaluate_all("els => els.map(e => e.value)")
+    assert len(original) >= 2
+
+    card.locator(".add-btn", has_text="Add bullet").click()
+    assert rows.count() == len(original) + 1
+    assert page.evaluate("document.activeElement.classList.contains('exp-bullet')")
+    page.keyboard.type("Added 3 tests.")
+
+    rows.nth(0).get_by_label("Move bullet down").click()
+    rows.nth(1).get_by_label("Remove bullet").click()  # the original first bullet
+    page.wait_for_timeout(2500)
+    expected = [original[1], *original[2:], "Added 3 tests."]
+    assert card.locator(".exp-bullet").evaluate_all("els => els.map(e => e.value)") == expected
+    assert original[0] not in preview_text(page)
+
+    # Clicking a bullet in the preview lands on that bullet's own field.
+    page.frame_locator("#preview").locator("li", has_text="Added 3 tests.").click()
+    page.wait_for_timeout(500)
+    assert page.evaluate("document.activeElement.value") == "Added 3 tests."
+
+    page.click("#saveBtn")
+    page.wait_for_timeout(2000)
+    saved = yaml.safe_load((testing_cv_dir / "testing_cv.yaml").read_text(encoding="utf-8"))
+    assert saved["experience"][0]["bullets"] == expected
+
+
+def test_a_hidden_bullet_stays_in_the_editor_but_leaves_the_preview(page, testing_cv_dir: Path):
+    card = page.locator(".exp-item").first
+    texts = card.locator(".exp-bullet").evaluate_all("els => els.map(e => e.value)")
+    hide = card.locator(".bullet-row").first.get_by_label("Hide bullet from PDF")
+    hide.click()
+    page.wait_for_timeout(2500)
+    assert texts[0] not in preview_text(page)
+    assert card.locator(".exp-bullet").first.input_value() == texts[0]  # still in place
+    assert hide.get_attribute("aria-pressed") == "true"
+
+    # Clicking the first bullet the preview still shows lands on the second field.
+    page.frame_locator("#preview").locator("li", has_text=texts[1][:30]).click()
+    page.wait_for_timeout(500)
+    assert page.evaluate("document.activeElement.value") == texts[1]
+
+    page.click("#saveBtn")
+    page.wait_for_timeout(2000)
+    saved = yaml.safe_load((testing_cv_dir / "testing_cv.yaml").read_text(encoding="utf-8"))
+    assert saved["experience"][0]["bullets"][0] == {"text": texts[0], "hidden": True}
+
+    page.reload()
+    page.wait_for_timeout(2500)
+    row = page.locator(".exp-item").first.locator(".bullet-row").first
+    assert "is-hidden" in row.get_attribute("class")
+    row.get_by_label("Hide bullet from PDF").click()  # and back on
+    page.wait_for_timeout(2500)
+    assert texts[0] in preview_text(page)
 
 
 # --- second opinions ----------------------------------------------------------

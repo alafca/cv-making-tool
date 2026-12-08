@@ -61,7 +61,7 @@
             {% if job.bullets %}
             <ul>
                 {% for bullet in job.bullets %}
-                <li data-edit="experience.{{ job_idx }}.bullets">{{ bullet | linkify }}</li>
+                <li data-edit="experience.{{ job_idx }}.bullets.{{ loop.index0 }}">{{ bullet | linkify }}</li>
                 {% endfor %}
             </ul>
             {% endif %}
