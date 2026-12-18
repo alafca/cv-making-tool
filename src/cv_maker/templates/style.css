@@ -114,9 +114,23 @@ h2 {
 }
 
 /* Experience / Education entries */
+/* Entries may split across pages; the header stays with the first bullet. Keeping
+   whole entries together pushed every page break between two jobs (or under a
+   section heading), and gap-based parsers then lost the job at the top of the
+   next page. Forbidding breaks between entries as well cost WeasyPrint a third page. */
 .entry {
     margin-bottom: 0.35cm;
-    page-break-inside: avoid;
+}
+
+.entry-header,
+.entry-subtitle,
+.entry-dates-line,
+.entry-description {
+    break-after: avoid;
+}
+
+.entry li {
+    break-inside: avoid;
 }
 
 .entry-header {
